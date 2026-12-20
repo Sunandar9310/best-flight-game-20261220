@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pelican Post — Island Courier</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0b2239;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #eaf6ff;
+    -webkit-user-select: none; user-select: none; }
+  #gl { position: absolute; inset: 0; }
+  #gl canvas { display: block; }
+
+  /* ---------- HUD frame ---------- */
+  #hud { position: absolute; inset: 0; pointer-events: none; }
+  .panel { background: rgba(6, 26, 43, 0.55); border: 1px solid rgba(140, 210, 255, 0.45);
+    border-radius: 10px; padding: 8px 12px; backdrop-filter: blur(2px); }
+  .label { font-size: 11px; letter-spacing: 2px; color: #9fd8ff; font-weight: 700; }
+  .big { font-size: 44px; font-weight: 800; line-height: 1; color: #ffffff;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.65); font-variant-numeric: tabular-nums; }
+  .unit { font-size: 13px; font-weight: 700; color: #ffd97a; letter-spacing: 1px; }
+
+  #compass-wrap { position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    text-align: center; }
+  #compass { display: block; }
+  #hdg-readout { font-size: 22px; font-weight: 800; color: #fff; margin-top: -4px;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.7); font-variant-numeric: tabular-nums; }
+  #hdg-readout .unit { font-size: 12px; }
+
+  #mission-panel { position: absolute; top: 12px; left: 12px; min-width: 250px; }
+  #mission-name { font-size: 17px; font-weight: 800; letter-spacing: 1px; color: #ffd97a; }
+  #objective { font-size: 16px; font-weight: 600; margin-top: 2px; }
+  #score-line { font-size: 14px; margin-top: 4px; color: #cfeeff; font-variant-numeric: tabular-nums; }
+  #score-line b { color: #fff; }
+
+  #alt-panel { position: absolute; left: 14px; top: 38%; text-align: left; }
+  #spd-panel { position: absolute; right: 14px; top: 38%; text-align: right; }
+  #vsi { font-size: 15px; font-weight: 700; color: #9fd8ff; font-variant-numeric: tabular-nums; }
+
+  #gauges-panel { position: absolute; left: 12px; bottom: 12px; width: 218px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+  .bar-row .label { width: 44px; }
+  .bar-track { flex: 1; height: 13px; background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(160,220,255,0.5); border-radius: 7px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0%; border-radius: 6px; transition: width 0.08s linear; }
+  #thr-fill { background: linear-gradient(90deg, #2ea6ff, #7ce0ff); }
+  #fuel-fill { background: linear-gradient(90deg, #ff9d2e, #ffd97a); }
+  #hull-fill { background: linear-gradient(90deg, #35d07f, #a8ffc9); }
+  .bar-val { width: 42px; text-align: right; font-size: 13px; font-weight: 700;
+    font-variant-numeric: tabular-nums; }
+
+  #minimap-wrap { position: absolute; right: 12px; bottom: 12px; text-align: center; }
+  #minimap { display: block; border-radius: 8px; }
+
+  #reticle { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px;
+    transform: translate(-50%, -50%); opacity: 0.9; }
+  #ring-arrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+    border-left: 11px solid transparent; border-right: 11px solid transparent;
+    border-bottom: 20px solid #ffd23e; filter: drop-shadow(0 0 6px rgba(255,190,0,0.9)); }
+  #ring-dist { position: absolute; left: 50%; top: calc(50% + 108px); transform: translateX(-50%);
+    font-size: 15px; font-weight: 800; color: #ffd23e; text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+    font-variant-numeric: tabular-nums; }
+
+  #message { position: absolute; left: 50%; top: 21%; transform: translateX(-50%);
+    font-size: 34px; font-weight: 900; letter-spacing: 1px; color: #ffd23e;
+    text-shadow: 0 3px 12px rgba(0,0,0,0.75); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
+  #warning { position: absolute; left: 50%; top: 64%; transform: translateX(-50%);
+    font-size: 30px; font-weight: 900; letter-spacing: 3px; color: #ff5347;
+    text-shadow: 0 0 14px rgba(255,40,20,0.8), 0 2px 6px rgba(0,0,0,0.8); display: none; }
+  #hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    font-size: 14px; font-weight: 600; color: #dff3ff; background: rgba(6,26,43,0.5);
+    padding: 5px 14px; border-radius: 14px; white-space: nowrap; }
+
+  /* ---------- cockpit overlay ---------- */
+  #cockpit { position: absolute; inset: 0; pointer-events: none; display: none; }
+  #cockpit .pillar { position: absolute; top: 0; width: 38px; height: 56%;
+    background: linear-gradient(90deg, rgba(16,24,30,0.88), rgba(16,24,30,0.0)); }
+  #cockpit .pillar.left { left: 0; transform: skewX(9deg); transform-origin: top left; }
+  #cockpit .pillar.right { right: 0; transform: skewX(-9deg); transform-origin: top right;
+    background: linear-gradient(-90deg, rgba(16,24,30,0.96), rgba(16,24,30,0.0)); }
+  #cockpit .roof { position: absolute; top: 0; left: 0; right: 0; height: 34px;
+    background: linear-gradient(180deg, rgba(16,24,30,0.97), rgba(16,24,30,0.0)); }
+  #dashboard { position: absolute; left: 50%; bottom: -46px; transform: translateX(-50%);
+    width: 760px; height: 252px; background: linear-gradient(180deg, #2b343c, #141a20 70%);
+    border-top: 4px solid #3d4a55; border-radius: 50% 50% 0 0 / 64px 64px 0 0;
+    box-shadow: 0 -12px 40px rgba(0,0,0,0.55); }
+  #gauges { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); }
+  #yoke { position: absolute; left: 50%; bottom: -70px; width: 210px; height: 150px;
+    transform: translateX(-50%); border: 17px solid #10151a; border-bottom: none;
+    border-radius: 110px 110px 0 0; opacity: 0.92; }
+
+  /* ---------- overlays ---------- */
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(ellipse at center, rgba(4,20,36,0.18) 0%, rgba(4,20,36,0.62) 100%); }
+  .overlay.hidden { display: none; }
+  #game-title { font-size: 84px; font-weight: 900; letter-spacing: 3px; margin: 0;
+    color: #ffffff; text-shadow: 0 4px 0 #14608f, 0 10px 34px rgba(0,0,0,0.65); }
+  #game-title .accent { color: #ffd23e; }
+  #game-subtitle { font-size: 21px; font-weight: 600; letter-spacing: 4px; color: #cfeeff;
+    margin: 6px 0 20px; text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
+  .card { background: rgba(6, 26, 43, 0.78); border: 1px solid rgba(140,210,255,0.5);
+    border-radius: 16px; padding: 18px 26px; max-width: 640px; }
+  .controls { display: grid; grid-template-columns: auto auto auto auto; gap: 5px 16px;
+    font-size: 15px; text-align: left; margin: 4px auto 6px; }
+  .controls b { color: #ffd97a; font-weight: 800; text-align: right; }
+  .mission-buttons { display: flex; gap: 12px; margin-top: 18px; pointer-events: auto; }
+  .mission-btn { cursor: pointer; background: rgba(10, 48, 76, 0.9); color: #eaf6ff;
+    border: 2px solid rgba(140,210,255,0.65); border-radius: 12px; padding: 10px 16px;
+    font-size: 15px; font-weight: 700; font-family: inherit; }
+  .mission-btn:hover { background: #14608f; border-color: #ffd23e; }
+  .mission-btn small { display: block; font-weight: 500; color: #9fd8ff; margin-top: 2px; }
+  .big-result { font-size: 58px; font-weight: 900; margin: 0 0 8px; letter-spacing: 2px;
+    text-shadow: 0 4px 18px rgba(0,0,0,0.7); }
+  #complete-title { color: #7dffb0; }
+  #crash-title { color: #ff6a5e; }
+  .score-table { font-size: 18px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+  .score-table b { color: #ffd97a; }
+  .press-key { margin-top: 16px; font-size: 17px; font-weight: 700; color: #fff;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
+</style>
+</head>
+<body>
+<div id="gl"></div>
+
+<div id="hud">
+  <div id="mission-panel" class="panel">
+    <div id="mission-name">MISSION 1 · MORNING POST</div>
+    <div id="objective">Fly through Ring 1 of 5</div>
+    <div id="score-line">SCORE <b id="score">0</b> &nbsp; TIME <b id="clock">0:00</b></div>
+  </div>
+
+  <div id="compass-wrap">
+    <canvas id="compass" width="540" height="46"></canvas>
+    <div id="hdg-readout">090° <span class="unit">HDG</span></div>
+  </div>
+
+  <div id="alt-panel" class="panel">
+    <div class="label">ALTITUDE</div>
+    <div><span class="big" id="alt">0</span> <span class="unit">FT</span></div>
+    <div id="vsi">▲ 0 FT/MIN</div>
+  </div>
+
+  <div id="spd-panel" class="panel">
+    <div class="label">AIRSPEED</div>
+    <div><span class="big" id="spd">0</span> <span class="unit">KT</span></div>
+    <div id="vsi-spd" class="label">THROTTLE <span id="thr-pct">0%</span></div>
+  </div>
+
+  <div id="gauges-panel" class="panel">
+    <div class="bar-row"><span class="label">THR</span>
+      <div class="bar-track"><div class="bar-fill" id="thr-fill"></div></div>
+      <span class="bar-val" id="thr-val">0%</span></div>
+    <div class="bar-row"><span class="label">FUEL</span>
+      <div class="bar-track"><div class="bar-fill" id="fuel-fill"></div></div>
+      <span class="bar-val" id="fuel-val">100%</span></div>
+    <div class="bar-row"><span class="label">HULL</span>
+      <div class="bar-track"><div class="bar-fill" id="hull-fill"></div></div>
+      <span class="bar-val" id="hull-val">100%</span></div>
+  </div>
+
+  <div id="minimap-wrap" class="panel">
+    <canvas id="minimap" width="176" height="176"></canvas>
+    <div class="label">ISLE OF TERN</div>
+  </div>
+
+  <svg id="reticle" viewBox="0 0 26 26">
+    <circle cx="13" cy="13" r="8" fill="none" stroke="#bfe9ff" stroke-width="2"/>
+    <circle cx="13" cy="13" r="1.8" fill="#ffd23e"/>
+  </svg>
+  <div id="ring-arrow"></div>
+  <div id="ring-dist">RING 420 M</div>
+  <div id="message"></div>
+  <div id="warning">⚠ STALL</div>
+  <div id="hint">W/S throttle · mouse or arrows steer · C cockpit · B brake · R restart</div>
+</div>
+
+<div id="cockpit">
+  <div class="roof"></div>
+  <div class="pillar left"></div>
+  <div class="pillar right"></div>
+  <div id="dashboard"></div>
+  <canvas id="gauges" width="720" height="210"></canvas>
+  <div id="yoke"></div>
+</div>
+
+<div id="title-screen" class="overlay">
+  <h1 id="game-title">PELICAN <span class="accent">POST</span></h1>
+  <div id="game-subtitle">ISLAND COURIER · ISLE OF TERN</div>
+  <div class="card">
+    <div style="font-size:16px; margin-bottom:8px;">
+      Fly the mail run in your little prop plane: thread every glowing ring,
+      mind your fuel and hull, then grease the landing on runway 36.</div>
+    <div class="controls">
+      <b>W / S</b><span>throttle</span><b>Mouse</b><span>steer pitch &amp; roll</span>
+      <b>↑ ↓ ← →</b><span>pitch &amp; roll</span><b>A / D</b><span>roll</span>
+      <b>Q / E</b><span>rudder</span><b>C</b><span>cockpit / chase</span>
+      <b>B</b><span>brake</span><b>R</b><span>restart sortie</span>
+    </div>
+  </div>
+  <div class="mission-buttons">
+    <button class="mission-btn" data-mission="0">1 · MORNING POST<small>5 rings · dawn patrol</small></button>
+    <button class="mission-btn" data-mission="1">2 · HARBOR RUN<small>6 rings · low over town</small></button>
+    <button class="mission-btn" data-mission="2">3 · DUSK DELIVERY<small>7 rings · tight fuel</small></button>
+  </div>
+  <div class="press-key">Pick a sortie, or press ENTER to fly</div>
+</div>
+
+<div id="complete-screen" class="overlay hidden">
+  <h2 class="big-result" id="complete-title">MAIL DELIVERED!</h2>
+  <div class="card"><div class="score-table" id="complete-breakdown"></div></div>
+  <div class="press-key">ENTER — next sortie &nbsp;·&nbsp; R — fly it again</div>
+</div>
+
+<div id="crash-screen" class="overlay hidden">
+  <h2 class="big-result" id="crash-title">CRASHED</h2>
+  <div class="card"><div class="score-table" id="crash-reason"></div></div>
+  <div class="press-key">ENTER or R — try the sortie again</div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="src/noise.js"></script>
+<script src="src/terrain.js"></script>
+<script src="src/aircraft.js"></script>
+<script src="src/flight-model.js"></script>
+<script src="src/missions.js"></script>
+<script src="src/hud.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/shots.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
